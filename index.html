@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مركز صهيب للإلكترونيات - نظام إدارة المخزون الأونلاين</title>
+    <meta name="description" content="نظام إدارة المخزون الأونلاين لمركز صهيب للإلكترونيات - مدعوم بـ Supabase">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+
+    <!-- PWA Support -->
+    <link rel="manifest" href="data:application/json;base64,eyJuYW1lIjoi2YXYsdmD2LIg2LXZh9mK2Kgg2YTZhNil2YTZg9iq2LHZiNmG2YrYp9iqIiwic2hvcnRfbmFtZSI6ItmF2LHZg9iyINi12YfZitmKIiwidGhlbWVfY29sb3IiOiIjNjY3ZWVhIiwiYmFja2dyb3VuZF9jb2xvciI6IiNmZmZmZmYiLCJkaXNwbGF5Ijoic3RhbmRhbG9uZSIsInN0YXJ0X3VybCI6Ii8ifQ==">
+    <meta name="theme-color" content="#667eea">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        
+        .main-container {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            margin: 20px;
+            overflow: hidden;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+        
+        .status-indicators {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 15px;
+        }
+        
+        .status-badge {
+            padding: 8px 16px;
+            border-radius: 20px;
+            background: rgba(255,255,255,0.2);
+            font-size: 14px;
+        }
+        
+        .content {
+            padding: 30px;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .stat-card {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            text-align: center;
+            border-left: 4px solid #667eea;
+        }
+        
+        .stat-number {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #667eea;
+        }
+        
+        .data-table {
+            background: white;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .table-header {
+            background: #667eea;
+            color: white;
+            padding: 15px;
+            font-weight: bold;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 40px;
+        }
+        
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+        
+        .success {
+            background: #d4edda;
+            color: #155724;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+        
+        .btn-custom {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 5px;
+            margin: 5px;
+        }
+        
+        .btn-custom:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+    </style>
+</head>
+<body>
+    <div class="main-container">
+        <!-- Header -->
+        <div class="header">
+            <h1><i class="fas fa-store"></i> مركز صهيب للإلكترونيات</h1>
+            <p>نظام إدارة المخزون الأونلاين</p>
+            
+            <div class="status-indicators">
+                <div class="status-badge" id="connectionStatus">
+                    <i class="fas fa-cloud"></i> جاري الاتصال...
+                </div>
+                <div class="status-badge" id="dataStatus">
+                    <i class="fas fa-database"></i> جاري التحميل...
+                </div>
+            </div>
+        </div>
+
+        <!-- Content -->
+        <div class="content">
+            <!-- Control Buttons -->
+            <div class="text-center mb-4">
+                <button class="btn btn-custom" onclick="loadData()">
+                    <i class="fas fa-refresh"></i> تحديث البيانات
+                </button>
+                <button class="btn btn-custom" onclick="showProducts()">
+                    <i class="fas fa-box"></i> المنتجات
+                </button>
+                <button class="btn btn-custom" onclick="showCategories()">
+                    <i class="fas fa-tags"></i> الفئات
+                </button>
+                <button class="btn btn-custom" onclick="showStock()">
+                    <i class="fas fa-warehouse"></i> المخزون
+                </button>
+            </div>
+
+            <!-- Statistics -->
+            <div class="stats-grid" id="statsGrid">
+                <div class="stat-card">
+                    <div class="stat-number" id="totalProducts">-</div>
+                    <div>إجمالي المنتجات</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number" id="totalCategories">-</div>
+                    <div>إجمالي الفئات</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number" id="totalStock">-</div>
+                    <div>إجمالي المخزون</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number" id="lowStockItems">-</div>
+                    <div>منتجات منخفضة المخزون</div>
+                </div>
+            </div>
+
+            <!-- Messages -->
+            <div id="messages"></div>
+
+            <!-- Data Display -->
+            <div id="dataDisplay"></div>
+
+            <!-- Footer -->
+            <div class="text-center mt-5 pt-4" style="border-top: 1px solid #eee; color: #666;">
+                <p>
+                    <i class="fas fa-cloud"></i>
+                    مدعوم بـ <strong>Supabase</strong> |
+                    <i class="fas fa-shield-alt"></i>
+                    آمن ومحمي |
+                    <i class="fas fa-sync"></i>
+                    مزامنة فورية
+                </p>
+                <small>
+                    نظام إدارة المخزون الأونلاين - مركز صهيب للإلكترونيات
+                </small>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Supabase Configuration
+        const SUPABASE_URL = 'https://edwrphpbfmcnxgyyjdhd.supabase.co';
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVkd3JwaHBiZm1jbnhneXlqZGhkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTYyMTM3MTksImV4cCI6MjA3MTc4OTcxOX0.6lTj3_KUslgaEbpbj7HI8l74hHBDo1un-w5i0rEzsAk';
+
+        // Initialize Supabase
+        const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        // Global data storage
+        let appData = {
+            products: [],
+            categories: [],
+            stock: [],
+            stockLocations: []
+        };
+
+        // Initialize app
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeApp();
+        });
+
+        async function initializeApp() {
+            showMessage('🚀 بدء تشغيل النظام...', 'info');
+            
+            try {
+                // Test connection
+                updateStatus('connectionStatus', '<i class="fas fa-cloud"></i> اختبار الاتصال...', 'warning');
+                
+                const { data, error } = await supabase.from('settings').select('count').limit(1);
+                
+                if (error) {
+                    throw new Error('فشل الاتصال مع قاعدة البيانات');
+                }
+                
+                updateStatus('connectionStatus', '<i class="fas fa-cloud-check"></i> متصل ✅', 'success');
+                showMessage('✅ تم الاتصال بقاعدة البيانات بنجاح', 'success');
+                
+                // Load data
+                await loadData();
+                
+            } catch (error) {
+                updateStatus('connectionStatus', '<i class="fas fa-cloud-off"></i> غير متصل ❌', 'danger');
+                showMessage('❌ خطأ في الاتصال: ' + error.message, 'error');
+            }
+        }
+
+        async function loadData() {
+            try {
+                updateStatus('dataStatus', '<i class="fas fa-spinner fa-spin"></i> جاري التحميل...', 'warning');
+                
+                // Load all data
+                const [productsResult, categoriesResult, stockResult, locationsResult] = await Promise.all([
+                    supabase.from('products').select('*'),
+                    supabase.from('categories').select('*'),
+                    supabase.from('stock').select('*, products(name_ar), stock_locations(name)'),
+                    supabase.from('stock_locations').select('*')
+                ]);
+
+                // Check for errors
+                if (productsResult.error) throw productsResult.error;
+                if (categoriesResult.error) throw categoriesResult.error;
+                if (stockResult.error) throw stockResult.error;
+                if (locationsResult.error) throw locationsResult.error;
+
+                // Store data
+                appData.products = productsResult.data || [];
+                appData.categories = categoriesResult.data || [];
+                appData.stock = stockResult.data || [];
+                appData.stockLocations = locationsResult.data || [];
+
+                updateStatus('dataStatus', '<i class="fas fa-database"></i> محدث ✅', 'success');
+                updateStatistics();
+                showMessage('✅ تم تحديث البيانات بنجاح', 'success');
+
+            } catch (error) {
+                updateStatus('dataStatus', '<i class="fas fa-database"></i> خطأ ❌', 'danger');
+                showMessage('❌ خطأ في تحميل البيانات: ' + error.message, 'error');
+            }
+        }
+
+        function updateStatistics() {
+            document.getElementById('totalProducts').textContent = appData.products.length;
+            document.getElementById('totalCategories').textContent = appData.categories.length;
+            
+            const totalStockQty = appData.stock.reduce((sum, item) => sum + (item.quantity || 0), 0);
+            document.getElementById('totalStock').textContent = Math.round(totalStockQty);
+            
+            const lowStockCount = appData.stock.filter(item => item.quantity < 10).length;
+            document.getElementById('lowStockItems').textContent = lowStockCount;
+        }
+
+        function showProducts() {
+            const html = `
+                <div class="data-table">
+                    <div class="table-header">
+                        <i class="fas fa-box"></i> المنتجات (${appData.products.length})
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead>
+                                <tr>
+                                    <th>الاسم</th>
+                                    <th>رمز المنتج</th>
+                                    <th>السعر</th>
+                                    <th>التكلفة</th>
+                                    <th>الوصف</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${appData.products.map(product => `
+                                    <tr>
+                                        <td><strong>${product.name_ar}</strong></td>
+                                        <td><code>${product.sku || '-'}</code></td>
+                                        <td>${product.price} ريال</td>
+                                        <td>${product.cost} ريال</td>
+                                        <td>${product.description || '-'}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+            document.getElementById('dataDisplay').innerHTML = html;
+        }
+
+        function showCategories() {
+            const html = `
+                <div class="data-table">
+                    <div class="table-header">
+                        <i class="fas fa-tags"></i> الفئات (${appData.categories.length})
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead>
+                                <tr>
+                                    <th>الاسم العربي</th>
+                                    <th>الاسم الإنجليزي</th>
+                                    <th>الوصف</th>
+                                    <th>الحالة</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${appData.categories.map(category => `
+                                    <tr>
+                                        <td><strong>${category.name_ar}</strong></td>
+                                        <td>${category.name_en || '-'}</td>
+                                        <td>${category.description || '-'}</td>
+                                        <td>
+                                            <span class="badge ${category.is_active ? 'bg-success' : 'bg-secondary'}">
+                                                ${category.is_active ? 'نشط' : 'غير نشط'}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+            document.getElementById('dataDisplay').innerHTML = html;
+        }
+
+        function showStock() {
+            const html = `
+                <div class="data-table">
+                    <div class="table-header">
+                        <i class="fas fa-warehouse"></i> المخزون (${appData.stock.length})
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead>
+                                <tr>
+                                    <th>المنتج</th>
+                                    <th>الموقع</th>
+                                    <th>الكمية</th>
+                                    <th>محجوز</th>
+                                    <th>متاح</th>
+                                    <th>الحالة</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${appData.stock.map(item => {
+                                    const available = (item.quantity || 0) - (item.reserved_qty || 0);
+                                    const status = available < 10 ? 'منخفض' : available < 50 ? 'متوسط' : 'جيد';
+                                    const statusClass = available < 10 ? 'bg-danger' : available < 50 ? 'bg-warning' : 'bg-success';
+                                    
+                                    return `
+                                        <tr>
+                                            <td><strong>${item.products?.name_ar || 'غير محدد'}</strong></td>
+                                            <td>${item.stock_locations?.name || 'غير محدد'}</td>
+                                            <td>${item.quantity || 0}</td>
+                                            <td>${item.reserved_qty || 0}</td>
+                                            <td><strong>${available}</strong></td>
+                                            <td>
+                                                <span class="badge ${statusClass}">
+                                                    ${status}
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    `;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+            document.getElementById('dataDisplay').innerHTML = html;
+        }
+
+        function updateStatus(elementId, text, type) {
+            const element = document.getElementById(elementId);
+            element.innerHTML = text;
+            element.className = `status-badge ${type}`;
+        }
+
+        function showMessage(message, type) {
+            const messagesDiv = document.getElementById('messages');
+            const alertClass = type === 'error' ? 'error' : type === 'success' ? 'success' : 'info';
+            
+            const messageDiv = document.createElement('div');
+            messageDiv.className = alertClass;
+            messageDiv.innerHTML = message;
+            
+            messagesDiv.appendChild(messageDiv);
+            
+            // Auto remove after 5 seconds
+            setTimeout(() => {
+                messageDiv.remove();
+            }, 5000);
+        }
+    </script>
+</body>
+</html>
